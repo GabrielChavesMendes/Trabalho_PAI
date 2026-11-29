@@ -1,0 +1,639 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Roteiro de estudo | PAI G10</title><link rel="stylesheet" href="style.css"></head><body><header><strong>PAI / G10 · Estudos</strong><nav><a href="index.html">Roteiro</a><a href="mapa.html">Mapa rápido</a></nav></header><main><div class="hero"><div class="tag">Apresentação · material de estudo</div><h1>Domine o monolito.</h1><p>Do problema de classificação de pCR à implementação, matemática, resultados e defesa técnica.</p><p class="muted">15 módulos · 4h40 de estudo estimado · <a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py">Código de referência</a></p></div><p class="warning">A versão de referência é a branch apresentacao no commit c230a7a, não confirmada como a entrega do Canvas. O artigo relata experimentos históricos que não estão todos reproduzidos pela rotina integrada. O site não contém dados individuais ou pesos.</p><div class="layout"><aside><strong>Seu progresso</strong><progress id="progress" max="15" value="0"></progress><div id="count" class="muted" aria-live="polite"></div><a href="#m1">01 · Objetivo e visão geral</a><a href="#m2">02 · DCE-MRI e fases temporais</a><a href="#m3">03 · Dataset e partições</a><a href="#m4">04 · Leitura NIfTI e alinhamento</a><a href="#m5">05 · Seleção de corte e máscara</a><a href="#m6">06 · Normalização e pré-processamento</a><a href="#m7">07 · Data augmentation</a><a href="#m8">08 · CNN autoral</a><a href="#m9">09 · ResNet50 e MobileNetV2</a><a href="#m10">10 · Treinamento, perda e Adam</a><a href="#m11">11 · Métricas, AUC e limiar</a><a href="#m12">12 · Checkpoint, early stopping e overfitting</a><a href="#m13">13 · Grad-CAM e explicabilidade</a><a href="#m14">14 · Interface e inferência</a><a href="#m15">15 · Resultados e limitações do artigo</a></aside><div><section id="m1"><div class="tag">Módulo 1 · 10 min · prioridade Alta</div><h2>Objetivo e visão geral</h2><h3>Conceito, propósito e funcionamento</h3><p>Classificação binária supervisionada: prever resposta patológica completa (pCR) ao tratamento neoadjuvante usando DCE-MRI. Classe 0 = ausência; 1 = presença. Não é diagnóstico de câncer. A hipótese é que combinar fases melhora a discriminação. São três arquiteturas × duas representações temporais × dois cortes = 12 configurações representativas; houve outras rodadas históricas.</p><h3>Como o projeto implementa</h3><p>A grade gera todas as combinações; sem --grade executa somente a configuração pedida. A rotina integrada não reproduz necessariamente todos os experimentos históricos.</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L1038-L1046">Linhas 1038–1046 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">1038</span>    configuracoes = (
+<span class="num">1039</span>        [(arq, fase, corte)
+<span class="num">1040</span>         for arq in (&quot;cnn&quot;, &quot;resnet50&quot;, &quot;mobilenetv2&quot;)
+<span class="num">1041</span>         for fase in (&quot;post_early&quot;, &quot;tres&quot;)
+<span class="num">1042</span>         for corte in (&quot;central&quot;, &quot;maior_tumor&quot;)]
+<span class="num">1043</span>        if args.grade else [(args.arquitetura, args.fases, args.corte)]
+<span class="num">1044</span>    )
+<span class="num">1045</span>    for arq, fase, corte in configuracoes:
+<span class="num">1046</span>        treinar_configuracao(pacientes, arq, fase, corte, args, dispositivo)</code></pre><div class="focus"><strong>Foco da banca</strong><p>Saiba explicar a hipótese, o problema e por que 12 não é o número total de treinamentos.</p></div><label class="done"><input type="checkbox" data-module="1"> Dominei este módulo</label></section><section id="m2"><div class="tag">Módulo 2 · 10 min · prioridade Crítica</div><h2>DCE-MRI e fases temporais</h2><h3>Conceito, propósito e funcionamento</h3><p>DCE-MRI observa mudanças de intensidade antes e após contraste. pre, post_early e post_late são três momentos da aquisição, não partições de treino/teste. Uma fase usa post_early; três fases são empilhadas como canais de um tensor C×256×256.</p><h3>Como o projeto implementa</h3><p>O CSV fornece os índices de aquisição por paciente; range(3) seleciona todos, e np.stack empilha cortes no eixo dos canais. A CNN é 2D, não RGB real, nem CNN 3D ou rede recorrente.</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L23-L25">Linhas 23–25 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">23</span>FASES = (&quot;pre&quot;, &quot;post_early&quot;, &quot;post_late&quot;)
+<span class="num">24</span>FASES_TRES = [&quot;pre&quot;, &quot;post_early&quot;, &quot;post_late&quot;]
+<span class="num">25</span>ARQUITETURAS = {&quot;cnn&quot;, &quot;resnet50&quot;, &quot;mobilenetv2&quot;}</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L67-L83">Linhas 67–83 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">67</span>            rotulo = converter_inteiro(linha[&quot;pCR&quot;], &quot;pCR&quot;)
+<span class="num">68</span>            particao = converter_inteiro(linha[&quot;test&quot;], &quot;test&quot;)
+<span class="num">69</span>            indices = [
+<span class="num">70</span>                converter_inteiro(linha[f], f)
+<span class="num">71</span>                for f in FASES
+<span class="num">72</span>            ]
+<span class="num">73</span>
+<span class="num">74</span>        except (TypeError, ValueError, OverflowError) as exc:
+<span class="num">75</span>            raise ValueError(
+<span class="num">76</span>                f&quot;Metadados invalidos para {pid}: {exc}&quot;
+<span class="num">77</span>            ) from exc
+<span class="num">78</span>        if rotulo not in (0, 1) or particao not in (0, 1, 2) or min(indices) &lt; 0:
+<span class="num">79</span>            raise ValueError(f&quot;Rotulo ou indices temporais invalidos para {pid}&quot;)
+<span class="num">80</span>        prefixo = f&quot;{pid}_spy1_vis1&quot;
+<span class="num">81</span>        dce = tuple(DATASET_PADRAO / &quot;dce&quot; / f&quot;{prefixo}_dce_aqc_{idx}.nii.gz&quot; for idx in indices)
+<span class="num">82</span>        mascara = DATASET_PADRAO / &quot;mask&quot; / f&quot;{prefixo}_mask.nii.gz&quot;
+<span class="num">83</span>        pacientes.append(Paciente(pid, rotulo, dce, mascara, particao))</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L125-L137">Linhas 125–137 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">125</span>def preparar_paciente(paciente: Paciente, configuracao: dict, preprocessamento: dict):
+<span class="num">126</span>    fase = configuracao[&quot;configuracao_temporal&quot;]
+<span class="num">127</span>    corte = configuracao[&quot;estrategia_corte&quot;]
+<span class="num">128</span>    mascara, affine_mascara = ler_volume(paciente.caminho_mascara)
+<span class="num">129</span>    indices = range(3) if fase == &quot;tres&quot; else (FASES.index(fase),)
+<span class="num">130</span>    canais = []
+<span class="num">131</span>    for indice in indices:
+<span class="num">132</span>        volume, affine = ler_volume(paciente.caminhos_dce[indice])
+<span class="num">133</span>        if volume.shape != mascara.shape or not np.allclose(affine, affine_mascara, rtol=1e-4, atol=1e-3):
+<span class="num">134</span>            raise ValueError(f&quot;DCE e mascara desalinhados para {paciente.identificador}.&quot;)
+<span class="num">135</span>        canais.append(volume)
+<span class="num">136</span>    z = selecionar_corte(mascara, corte)
+<span class="num">137</span>    imagem = normalizar_percentis(np.stack([v[z] for v in canais], axis=0))</code></pre><div class="focus"><strong>Foco da banca</strong><p>Distinga profundidade Z, canal temporal, batch e partição. Explique como filtros podem combinar informações temporais.</p></div><label class="done"><input type="checkbox" data-module="2"> Dominei este módulo</label></section><section id="m3"><div class="tag">Módulo 3 · 15 min · prioridade Crítica</div><h2>Dataset e partições</h2><h3>Conceito, propósito e funcionamento</h3><p>BreastDCEDL I-SPY1 MinCrop: 172 pacientes, 123 negativos e 49 positivos. Treino 104 (78 negativos, 26 positivos), validação 33 e teste 35. A divisão oficial por paciente reduz vazamento entre cortes do mesmo indivíduo.</p><h3>Como o projeto implementa</h3><p>Paciente é uma dataclass imutável. CSV valida coorte, duplicatas, rótulos e índices; particao_codigo 0=treino, 2=validação, 1=teste. O teste não é usado nesta rotina de treinamento.</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L28-L55">Linhas 28–55 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">28</span>@dataclass(frozen=True)
+<span class="num">29</span>class Paciente:
+<span class="num">30</span>    identificador: str
+<span class="num">31</span>    pcr: int
+<span class="num">32</span>    caminhos_dce: tuple[Path, Path, Path]
+<span class="num">33</span>    caminho_mascara: Path
+<span class="num">34</span>    particao_codigo: int = 0
+<span class="num">35</span>
+<span class="num">36</span>
+<span class="num">37</span>def carregar_metadados(caminho: Path) -&gt; list[Paciente]:
+<span class="num">38</span>    if not caminho.is_file():
+<span class="num">39</span>        raise FileNotFoundError(f&quot;CSV de metadados nao encontrado: {caminho}&quot;)
+<span class="num">40</span>    with caminho.open(&quot;r&quot;, encoding=&quot;utf-8-sig&quot;, newline=&quot;&quot;) as arquivo:
+<span class="num">41</span>        leitor = csv.DictReader(arquivo)
+<span class="num">42</span>        obrigatorias = {&quot;pid&quot;, &quot;pCR&quot;, &quot;dataset&quot;, &quot;test&quot;, &quot;pre&quot;, &quot;post_early&quot;, &quot;post_late&quot;}
+<span class="num">43</span>        ausentes = obrigatorias - set(leitor.fieldnames or [])
+<span class="num">44</span>        if ausentes:
+<span class="num">45</span>            raise ValueError(&quot;CSV sem colunas: &quot; + &quot;, &quot;.join(sorted(ausentes)))
+<span class="num">46</span>        registros = list(leitor)
+<span class="num">47</span>    if len(registros) != 172:
+<span class="num">48</span>        raise ValueError(f&quot;Esperados 172 pacientes I-SPY1; encontrados {len(registros)}.&quot;)
+<span class="num">49</span>    pacientes = []
+<span class="num">50</span>    vistos = set()
+<span class="num">51</span>    for linha in registros:
+<span class="num">52</span>        pid = str(linha[&quot;pid&quot;]).strip()
+<span class="num">53</span>        if linha[&quot;dataset&quot;] != &quot;spy1&quot; or not pid.startswith(&quot;ISPY1_&quot;) or pid in vistos:
+<span class="num">54</span>            raise ValueError(f&quot;Registro/identificador invalido no CSV: {pid}&quot;)
+<span class="num">55</span>        vistos.add(pid)</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L67-L84">Linhas 67–84 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">67</span>            rotulo = converter_inteiro(linha[&quot;pCR&quot;], &quot;pCR&quot;)
+<span class="num">68</span>            particao = converter_inteiro(linha[&quot;test&quot;], &quot;test&quot;)
+<span class="num">69</span>            indices = [
+<span class="num">70</span>                converter_inteiro(linha[f], f)
+<span class="num">71</span>                for f in FASES
+<span class="num">72</span>            ]
+<span class="num">73</span>
+<span class="num">74</span>        except (TypeError, ValueError, OverflowError) as exc:
+<span class="num">75</span>            raise ValueError(
+<span class="num">76</span>                f&quot;Metadados invalidos para {pid}: {exc}&quot;
+<span class="num">77</span>            ) from exc
+<span class="num">78</span>        if rotulo not in (0, 1) or particao not in (0, 1, 2) or min(indices) &lt; 0:
+<span class="num">79</span>            raise ValueError(f&quot;Rotulo ou indices temporais invalidos para {pid}&quot;)
+<span class="num">80</span>        prefixo = f&quot;{pid}_spy1_vis1&quot;
+<span class="num">81</span>        dce = tuple(DATASET_PADRAO / &quot;dce&quot; / f&quot;{prefixo}_dce_aqc_{idx}.nii.gz&quot; for idx in indices)
+<span class="num">82</span>        mascara = DATASET_PADRAO / &quot;mask&quot; / f&quot;{prefixo}_mask.nii.gz&quot;
+<span class="num">83</span>        pacientes.append(Paciente(pid, rotulo, dce, mascara, particao))
+<span class="num">84</span>    return pacientes</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L868-L880">Linhas 868–880 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">868</span>def treinar_configuracao(pacientes, arquitetura, fase, corte, args, dispositivo):
+<span class="num">869</span>    treino = [p for p in pacientes if p.particao_codigo == 0]
+<span class="num">870</span>    validacao = [p for p in pacientes if p.particao_codigo == 2]
+<span class="num">871</span>    teste = [p for p in pacientes if p.particao_codigo == 1]
+<span class="num">872</span>    if (len(treino), len(validacao), len(teste)) != (104, 33, 35):
+<span class="num">873</span>        raise ValueError(&quot;Particoes oficiais esperadas: 104 treino, 33 validacao, 35 teste.&quot;)
+<span class="num">874</span>    if set(p.identificador for p in treino) &amp; set(p.identificador for p in validacao):
+<span class="num">875</span>        raise ValueError(&quot;Paciente em mais de uma particao.&quot;)
+<span class="num">876</span>    torch.manual_seed(args.seed)
+<span class="num">877</span>    np.random.seed(args.seed)
+<span class="num">878</span>    random.seed(args.seed)
+<span class="num">879</span>    if torch.cuda.is_available():
+<span class="num">880</span>        torch.cuda.manual_seed_all(args.seed)</code></pre><div class="focus"><strong>Foco da banca</strong><p>Saiba explicar por que divisão por imagem seria inadequada. O artigo admite consultas históricas ao teste; não afirme ausência absoluta de viés.</p></div><label class="done"><input type="checkbox" data-module="3"> Dominei este módulo</label></section><section id="m4"><div class="tag">Módulo 4 · 10 min · prioridade Alta</div><h2>Leitura NIfTI e alinhamento</h2><h3>Conceito, propósito e funcionamento</h3><p>NIfTI armazena volumes e transformação affine, que mapeia índices de voxels para coordenadas físicas. Aqui o volume é [Z,256,256]. Pixel é unidade 2D; voxel é unidade volumétrica.</p><h3>Como o projeto implementa</h3><p>nib.load lê o arquivo; np.asarray converte para float32; remove dimensão singleton final, verifica forma e valores finitos. allclose verifica compatibilidade espacial com a máscara; não corrige desalinhamento.</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L87-L102">Linhas 87–102 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">87</span>def ler_volume(caminho: Path):
+<span class="num">88</span>    try:
+<span class="num">89</span>        import nibabel as nib
+<span class="num">90</span>    except ImportError as exc:
+<span class="num">91</span>        raise ImportError(&quot;Dependencia nibabel ausente. Instale com pip install nibabel.&quot;) from exc
+<span class="num">92</span>    if not caminho.is_file():
+<span class="num">93</span>        raise FileNotFoundError(f&quot;Arquivo NIfTI ausente: {caminho}&quot;)
+<span class="num">94</span>    nii = nib.load(str(caminho))
+<span class="num">95</span>    dados = np.asarray(nii.dataobj, dtype=np.float32)
+<span class="num">96</span>    if dados.ndim == 4 and dados.shape[-1] == 1:
+<span class="num">97</span>        dados = dados[..., 0]
+<span class="num">98</span>    if dados.ndim != 3 or dados.shape[1:] != (256, 256):
+<span class="num">99</span>        raise ValueError(f&quot;Volume deve ter formato [Z,256,256], recebido {dados.shape}: {caminho}&quot;)
+<span class="num">100</span>    if not np.isfinite(dados).all():
+<span class="num">101</span>        raise ValueError(f&quot;Volume contem NaN/Inf: {caminho}&quot;)
+<span class="num">102</span>    return dados, np.asarray(nii.affine)</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L128-L135">Linhas 128–135 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">128</span>    mascara, affine_mascara = ler_volume(paciente.caminho_mascara)
+<span class="num">129</span>    indices = range(3) if fase == &quot;tres&quot; else (FASES.index(fase),)
+<span class="num">130</span>    canais = []
+<span class="num">131</span>    for indice in indices:
+<span class="num">132</span>        volume, affine = ler_volume(paciente.caminhos_dce[indice])
+<span class="num">133</span>        if volume.shape != mascara.shape or not np.allclose(affine, affine_mascara, rtol=1e-4, atol=1e-3):
+<span class="num">134</span>            raise ValueError(f&quot;DCE e mascara desalinhados para {paciente.identificador}.&quot;)
+<span class="num">135</span>        canais.append(volume)</code></pre><div class="focus"><strong>Foco da banca</strong><p>Explique por que dimensões iguais não garantem alinhamento e o que acontece com NaN/Inf.</p></div><label class="done"><input type="checkbox" data-module="4"> Dominei este módulo</label></section><section id="m5"><div class="tag">Módulo 5 · 15 min · prioridade Crítica</div><h2>Seleção de corte e máscara</h2><h3>Conceito, propósito e funcionamento</h3><p>Central escolhe Z//2; maior tumor conta pixels positivos em cada plano e usa argmax. A máscara vem do dataset, não de uma segmentação produzida pelo grupo. Ela orienta a seleção espacial e a visualização, não entra como canal dos classificadores principais.</p><h3>Como o projeto implementa</h3><p>np.count_nonzero soma pixels não nulos por plano; argmax escolhe o primeiro máximo. Máscara vazia gera erro na estratégia maior tumor. A função retorna imagem, máscara e Z; o dataset descarta os dois últimos.</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L105-L113">Linhas 105–113 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">105</span>def selecionar_corte(mascara: np.ndarray, estrategia: str) -&gt; int:
+<span class="num">106</span>    if estrategia == &quot;central&quot;:
+<span class="num">107</span>        return mascara.shape[0] // 2
+<span class="num">108</span>    if estrategia == &quot;maior_tumor&quot;:
+<span class="num">109</span>        areas = np.count_nonzero(mascara &gt; 0, axis=(1, 2))
+<span class="num">110</span>        if not areas.any():
+<span class="num">111</span>            raise ValueError(&quot;Mascara sem pixels tumorais positivos.&quot;)
+<span class="num">112</span>        return int(areas.argmax())
+<span class="num">113</span>    raise ValueError(f&quot;Estrategia de corte nao suportada: {estrategia}&quot;)</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L136-L153">Linhas 136–153 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">136</span>    z = selecionar_corte(mascara, corte)
+<span class="num">137</span>    imagem = normalizar_percentis(np.stack([v[z] for v in canais], axis=0))
+<span class="num">138</span>    norma = preprocessamento.get(&quot;normalizacao&quot;, &quot;percentis 1/99 conjuntos por amostra; clip [0,1]&quot;)
+<span class="num">139</span>    tipo = norma.get(&quot;tipo&quot;, &quot;&quot;) if isinstance(norma, dict) else &quot;&quot;
+<span class="num">140</span>    adicional = preprocessamento.get(&quot;normalizacao_adicional&quot;, &quot;nenhuma&quot;)
+<span class="num">141</span>    usar_imagenet = adicional in (&quot;imagenet_rgb&quot;, &quot;imagenet&quot;) or tipo.endswith(&quot;imagenet&quot;)
+<span class="num">142</span>    if usar_imagenet:
+<span class="num">143</span>        if imagem.shape[0] == 3:
+<span class="num">144</span>            media = np.array([0.485, 0.456, 0.406], dtype=np.float32)[:, None, None]
+<span class="num">145</span>            desvio = np.array([0.229, 0.224, 0.225], dtype=np.float32)[:, None, None]
+<span class="num">146</span>        elif imagem.shape[0] == 1:
+<span class="num">147</span>            media = np.array([0.449], dtype=np.float32)[:, None, None]
+<span class="num">148</span>            desvio = np.array([0.226], dtype=np.float32)[:, None, None]
+<span class="num">149</span>        else:
+<span class="num">150</span>            raise ValueError(&quot;Normalizacao ImageNet requer 1 ou 3 canais.&quot;)
+<span class="num">151</span>        imagem = (imagem - media) / desvio
+<span class="num">152</span>    mascara_2d = (mascara[z] &gt; 0).astype(np.uint8)
+<span class="num">153</span>    return torch.from_numpy(np.ascontiguousarray(imagem)), mascara_2d, z</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L733-L742">Linhas 733–742 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">733</span>    def __init__(self, pacientes, configuracao, prep, augmentar):
+<span class="num">734</span>        from scipy.ndimage import rotate
+<span class="num">735</span>        self._rotate = rotate
+<span class="num">736</span>        self.amostras = []
+<span class="num">737</span>        self.augmentar = augmentar
+<span class="num">738</span>        for paciente in pacientes:
+<span class="num">739</span>            imagem, _, _ = preparar_paciente(paciente, configuracao, prep)
+<span class="num">740</span>            self.amostras.append((imagem, float(paciente.pcr), paciente.identificador))
+<span class="num">741</span>        if not self.amostras:
+<span class="num">742</span>            raise ValueError(&quot;Conjunto vazio para treinamento ou validacao.&quot;)</code></pre><div class="focus"><strong>Foco da banca</strong><p>Mostre onde o corte é escolhido e onde a máscara deixa de acompanhar o tensor de treino. Saiba diferenciar área em pixels de área física.</p></div><label class="done"><input type="checkbox" data-module="5"> Dominei este módulo</label></section><section id="m6"><div class="tag">Módulo 6 · 20 min · prioridade Crítica</div><h2>Normalização e pré-processamento</h2><h3>Conceito, propósito e funcionamento</h3><p>Percentis 1 e 99 reduzem influência de valores extremos. I′ = clip((I−P1)/(P99−P1),0,1). Como os canais são empilhados antes do cálculo, compartilham os mesmos limites, preservando diferenças relativas não saturadas. Em caso degenerado retorna zeros.</p><h3>Como o projeto implementa</h3><p>np.percentile sem axis considera todos os valores da amostra; np.clip limita o intervalo. Opcionalmente aplica padronização ImageNet (I′−μ)/σ conforme metadados. Esta última não garante [0,1].</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L116-L122">Linhas 116–122 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">116</span>def normalizar_percentis(canais: np.ndarray) -&gt; np.ndarray:
+<span class="num">117</span>    if canais.ndim != 3 or not np.isfinite(canais).all():
+<span class="num">118</span>        raise ValueError(&quot;Entrada deve ser [C,H,W] e conter valores finitos.&quot;)
+<span class="num">119</span>    inferior, superior = np.percentile(canais, [1, 99])
+<span class="num">120</span>    if superior &lt;= inferior:
+<span class="num">121</span>        return np.zeros_like(canais, dtype=np.float32)
+<span class="num">122</span>    return np.ascontiguousarray(np.clip((canais - inferior) / (superior - inferior), 0, 1), dtype=np.float32)</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L136-L153">Linhas 136–153 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">136</span>    z = selecionar_corte(mascara, corte)
+<span class="num">137</span>    imagem = normalizar_percentis(np.stack([v[z] for v in canais], axis=0))
+<span class="num">138</span>    norma = preprocessamento.get(&quot;normalizacao&quot;, &quot;percentis 1/99 conjuntos por amostra; clip [0,1]&quot;)
+<span class="num">139</span>    tipo = norma.get(&quot;tipo&quot;, &quot;&quot;) if isinstance(norma, dict) else &quot;&quot;
+<span class="num">140</span>    adicional = preprocessamento.get(&quot;normalizacao_adicional&quot;, &quot;nenhuma&quot;)
+<span class="num">141</span>    usar_imagenet = adicional in (&quot;imagenet_rgb&quot;, &quot;imagenet&quot;) or tipo.endswith(&quot;imagenet&quot;)
+<span class="num">142</span>    if usar_imagenet:
+<span class="num">143</span>        if imagem.shape[0] == 3:
+<span class="num">144</span>            media = np.array([0.485, 0.456, 0.406], dtype=np.float32)[:, None, None]
+<span class="num">145</span>            desvio = np.array([0.229, 0.224, 0.225], dtype=np.float32)[:, None, None]
+<span class="num">146</span>        elif imagem.shape[0] == 1:
+<span class="num">147</span>            media = np.array([0.449], dtype=np.float32)[:, None, None]
+<span class="num">148</span>            desvio = np.array([0.226], dtype=np.float32)[:, None, None]
+<span class="num">149</span>        else:
+<span class="num">150</span>            raise ValueError(&quot;Normalizacao ImageNet requer 1 ou 3 canais.&quot;)
+<span class="num">151</span>        imagem = (imagem - media) / desvio
+<span class="num">152</span>    mascara_2d = (mascara[z] &gt; 0).astype(np.uint8)
+<span class="num">153</span>    return torch.from_numpy(np.ascontiguousarray(imagem)), mascara_2d, z</code></pre><div class="focus"><strong>Foco da banca</strong><p>Distinga normalização, padronização, equalização e redimensionamento. Mostre por que normalizar cada fase isoladamente poderia apagar diferenças de realce.</p></div><label class="done"><input type="checkbox" data-module="6"> Dominei este módulo</label></section><section id="m7"><div class="tag">Módulo 7 · 15 min · prioridade Alta</div><h2>Data augmentation</h2><h3>Conceito, propósito e funcionamento</h3><p>Cinco rotações (−20, −10, 0, 10, 20°) × duas opções de espelhamento = 10 variantes. 104 pacientes geram 1.040 amostras por época, não 1.040 indivíduos independentes. A validação integrada também usa 10 variantes; o teste histórico é sem augmentation.</p><h3>Como o projeto implementa</h3><p>indice // factor seleciona paciente, modulo seleciona variante; rotate com order=1 usa interpolação bilinear, reshape=False mantém tamanho, cval=0 preenche bordas. A mesma transformação é aplicada a todos os canais; np.flip axis=2 espelha a largura.</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L730-L766">Linhas 730–766 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">730</span>class DatasetTreinoDCE(torch.utils.data.Dataset):
+<span class="num">731</span>    ANGULOS = (-20, -10, 0, 10, 20)
+<span class="num">732</span>
+<span class="num">733</span>    def __init__(self, pacientes, configuracao, prep, augmentar):
+<span class="num">734</span>        from scipy.ndimage import rotate
+<span class="num">735</span>        self._rotate = rotate
+<span class="num">736</span>        self.amostras = []
+<span class="num">737</span>        self.augmentar = augmentar
+<span class="num">738</span>        for paciente in pacientes:
+<span class="num">739</span>            imagem, _, _ = preparar_paciente(paciente, configuracao, prep)
+<span class="num">740</span>            self.amostras.append((imagem, float(paciente.pcr), paciente.identificador))
+<span class="num">741</span>        if not self.amostras:
+<span class="num">742</span>            raise ValueError(&quot;Conjunto vazio para treinamento ou validacao.&quot;)
+<span class="num">743</span>
+<span class="num">744</span>    def __len__(self):
+<span class="num">745</span>        return len(self.amostras) * (10 if self.augmentar else 1)
+<span class="num">746</span>
+<span class="num">747</span>    def __getitem__(self, indice):
+<span class="num">748</span>        factor = 10 if self.augmentar else 1
+<span class="num">749</span>        imagem, rotulo, pid = self.amostras[indice // factor]
+<span class="num">750</span>        if not self.augmentar:
+<span class="num">751</span>            return imagem, torch.tensor(rotulo, dtype=torch.float32), pid
+<span class="num">752</span>        variante = indice % 10
+<span class="num">753</span>        angulo = self.ANGULOS[variante % 5]
+<span class="num">754</span>        dados = np.stack([
+<span class="num">755</span>            self._rotate(
+<span class="num">756</span>                canal, angulo, reshape=False, order=1,
+<span class="num">757</span>                mode=&quot;constant&quot;, cval=0.0,
+<span class="num">758</span>            ) for canal in imagem.numpy()
+<span class="num">759</span>        ], axis=0)
+<span class="num">760</span>        if variante &gt;= 5:
+<span class="num">761</span>            dados = np.flip(dados, axis=2)
+<span class="num">762</span>        return (
+<span class="num">763</span>            torch.from_numpy(np.ascontiguousarray(dados, dtype=np.float32)),
+<span class="num">764</span>            torch.tensor(rotulo, dtype=torch.float32),
+<span class="num">765</span>            pid,
+<span class="num">766</span>        )</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L899-L907">Linhas 899–907 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">899</span>    conjunto_treino = DatasetTreinoDCE(treino, conf, prep, augmentar=True)
+<span class="num">900</span>    conjunto_validacao = DatasetTreinoDCE(validacao, conf, prep, augmentar=True)
+<span class="num">901</span>    gerador = torch.Generator().manual_seed(args.seed)
+<span class="num">902</span>    loader_treino = torch.utils.data.DataLoader(
+<span class="num">903</span>        conjunto_treino, batch_size=args.batch, shuffle=True, generator=gerador,
+<span class="num">904</span>    )
+<span class="num">905</span>    loader_validacao = torch.utils.data.DataLoader(
+<span class="num">906</span>        conjunto_validacao, batch_size=args.batch, shuffle=False,
+<span class="num">907</span>    )</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L778-L790">Linhas 778–790 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">778</span>def resumir_predicoes_validacao(registros: list[tuple[str, int, float]]):
+<span class="num">779</span>    agrupados = {}
+<span class="num">780</span>    for pid, rotulo, prob in registros:
+<span class="num">781</span>        if pid in agrupados and agrupados[pid][0] != rotulo:
+<span class="num">782</span>            raise ValueError(&quot;Rotulos conflitantes para o mesmo paciente.&quot;)
+<span class="num">783</span>        if pid not in agrupados:
+<span class="num">784</span>            agrupados[pid] = (rotulo, [])
+<span class="num">785</span>        agrupados[pid][1].append(prob)
+<span class="num">786</span>    rotulos = np.asarray([v[0] for v in agrupados.values()], dtype=int)
+<span class="num">787</span>    probabilidades = np.asarray(
+<span class="num">788</span>        [np.mean(v[1]) for v in agrupados.values()], dtype=float
+<span class="num">789</span>    )
+<span class="num">790</span>    auc = auc_roc_pacientes(rotulos, probabilidades)</code></pre><div class="focus"><strong>Foco da banca</strong><p>Explique por que preservar alinhamento e agrupar as 330 variantes de validação por 33 pacientes.</p></div><label class="done"><input type="checkbox" data-module="7"> Dominei este módulo</label></section><section id="m8"><div class="tag">Módulo 8 · 25 min · prioridade Crítica</div><h2>CNN autoral</h2><h3>Conceito, propósito e funcionamento</h3><p>Quatro convoluções 3×3 (16,32,64,128 filtros), três max poolings 2×2, global average pooling, flatten, densas 128→32→1 e dropout 0,3. Seis camadas com pesos. A saída é um logit. ReLU=max(0,x), derivada 0 para x&lt;0 e 1 para x&gt;0; em zero PyTorch usa 0.</p><h3>Como o projeto implementa</h3><p>Padding 1 e stride 1 preservam tamanho nas convoluções; pooling reduz 256→128→64→32. GAP transforma 128×32×32 em 128 valores. Parâmetros de Conv: (K²Cin+1)Cout; Linear: (entrada+1)×saída. Totais: 101.313 (1 canal), 101.601 (3 canais).</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L156-L170">Linhas 156–170 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">156</span>class CNNSimples(nn.Module):
+<span class="num">157</span>    def __init__(self, canais_entrada=3):
+<span class="num">158</span>        super().__init__()
+<span class="num">159</span>        if canais_entrada not in (1, 3):
+<span class="num">160</span>            raise ValueError(&quot;A CNN aceita 1 ou 3 canais.&quot;)
+<span class="num">161</span>        self.caracteristicas = nn.Sequential(
+<span class="num">162</span>            nn.Conv2d(canais_entrada, 16, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
+<span class="num">163</span>            nn.Conv2d(16, 32, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
+<span class="num">164</span>            nn.Conv2d(32, 64, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
+<span class="num">165</span>            nn.Conv2d(64, 128, 3, padding=1), nn.ReLU(), nn.AdaptiveAvgPool2d((1, 1)), nn.Flatten(),
+<span class="num">166</span>        )
+<span class="num">167</span>        self.classificador = nn.Sequential(nn.Linear(128, 32), nn.ReLU(), nn.Dropout(0.3), nn.Linear(32, 1))
+<span class="num">168</span>
+<span class="num">169</span>    def forward(self, imagens):
+<span class="num">170</span>        return self.classificador(self.caracteristicas(imagens))</code></pre><div class="focus"><strong>Foco da banca</strong><p>Saiba calcular dimensões e pesos sem contar pooling/ReLU/dropout como camadas parametrizadas. Explique compartilhamento de pesos, dropout e por que não há sigmoide final.</p></div><label class="done"><input type="checkbox" data-module="8"> Dominei este módulo</label></section><section id="m9"><div class="tag">Módulo 9 · 25 min · prioridade Crítica</div><h2>ResNet50 e MobileNetV2</h2><h3>Conceito, propósito e funcionamento</h3><p>ResNet50 usa conexões residuais F(x)+x (ou projeção), facilitando otimização de redes profundas. MobileNetV2 usa convoluções depthwise e pointwise 1×1, blocos residuais invertidos e gargalos lineares. Transfer learning aproveita pesos ImageNet, sem garantia de adequação médica.</p><h3>Como o projeto implementa</h3><p>Para 1 canal, soma os três pesos originais (não média); para 3 mantém convolução. Substitui cabeça por um logit. Na rotina integrada ResNet treina layer4 e fc; MobileNet apenas classifier; BatchNorm congelada. Experimentos históricos variaram.</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L173-L202">Linhas 173–202 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">173</span>def adaptar_primeira_convolucao(original: nn.Conv2d, canais: int):
+<span class="num">174</span>    if canais == 3:
+<span class="num">175</span>        return original
+<span class="num">176</span>    nova = nn.Conv2d(1, original.out_channels, original.kernel_size, original.stride,
+<span class="num">177</span>                     original.padding, original.dilation, original.groups, original.bias is not None)
+<span class="num">178</span>    with torch.no_grad():
+<span class="num">179</span>        nova.weight.copy_(original.weight.sum(dim=1, keepdim=True))
+<span class="num">180</span>        if original.bias is not None:
+<span class="num">181</span>            nova.bias.copy_(original.bias)
+<span class="num">182</span>    return nova
+<span class="num">183</span>
+<span class="num">184</span>
+<span class="num">185</span>def criar_modelo(arquitetura: str, canais: int, pretreinado: bool = False):
+<span class="num">186</span>    if arquitetura == &quot;cnn&quot;:
+<span class="num">187</span>        return CNNSimples(canais)
+<span class="num">188</span>    try:
+<span class="num">189</span>        from torchvision.models import resnet50, ResNet50_Weights, mobilenet_v2, MobileNet_V2_Weights
+<span class="num">190</span>    except ImportError as exc:
+<span class="num">191</span>        raise ImportError(&quot;torchvision compativel com PyTorch nao esta instalado.&quot;) from exc
+<span class="num">192</span>    if arquitetura == &quot;resnet50&quot;:
+<span class="num">193</span>        modelo = resnet50(weights=ResNet50_Weights.DEFAULT if pretreinado else None)
+<span class="num">194</span>        modelo.conv1 = adaptar_primeira_convolucao(modelo.conv1, canais)
+<span class="num">195</span>        modelo.fc = nn.Linear(modelo.fc.in_features, 1)
+<span class="num">196</span>        return modelo
+<span class="num">197</span>    if arquitetura == &quot;mobilenetv2&quot;:
+<span class="num">198</span>        modelo = mobilenet_v2(weights=MobileNet_V2_Weights.DEFAULT if pretreinado else None)
+<span class="num">199</span>        modelo.features[0][0] = adaptar_primeira_convolucao(modelo.features[0][0], canais)
+<span class="num">200</span>        modelo.classifier[1] = nn.Linear(modelo.last_channel, 1)
+<span class="num">201</span>        return modelo
+<span class="num">202</span>    raise ValueError(f&quot;Arquitetura nao suportada: {arquitetura}&quot;)</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L817-L834">Linhas 817–834 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">817</span>def configurar_treino_modelo(modelo: nn.Module, arquitetura: str):
+<span class="num">818</span>    if arquitetura == &quot;cnn&quot;:
+<span class="num">819</span>        return
+<span class="num">820</span>    for parametro in modelo.parameters():
+<span class="num">821</span>        parametro.requires_grad = False
+<span class="num">822</span>    if arquitetura == &quot;resnet50&quot;:
+<span class="num">823</span>        for parametro in modelo.layer4.parameters():
+<span class="num">824</span>            parametro.requires_grad = True
+<span class="num">825</span>        for parametro in modelo.fc.parameters():
+<span class="num">826</span>            parametro.requires_grad = True
+<span class="num">827</span>    else:
+<span class="num">828</span>        for parametro in modelo.classifier.parameters():
+<span class="num">829</span>            parametro.requires_grad = True
+<span class="num">830</span>    for modulo in modelo.modules():
+<span class="num">831</span>        if isinstance(modulo, nn.modules.batchnorm._BatchNorm):
+<span class="num">832</span>            modulo.eval()
+<span class="num">833</span>            for parametro in modulo.parameters():
+<span class="num">834</span>                parametro.requires_grad = False</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L908-L915">Linhas 908–915 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">908</span>    modelo = criar_modelo(arquitetura, canais, pretreinado=arquitetura != &quot;cnn&quot;)
+<span class="num">909</span>    configurar_treino_modelo(modelo, arquitetura)
+<span class="num">910</span>    modelo.to(dispositivo)
+<span class="num">911</span>    params = [p for p in modelo.parameters() if p.requires_grad]
+<span class="num">912</span>    taxa = args.lr if args.lr is not None else (
+<span class="num">913</span>        1e-3 if arquitetura == &quot;cnn&quot; else 1e-4
+<span class="num">914</span>    )
+<span class="num">915</span>    otimizador = torch.optim.Adam(params, lr=taxa, weight_decay=1e-4)</code></pre><div class="focus"><strong>Foco da banca</strong><p>Explique a diferença entre congelamento e fine-tuning, por que somar pesos equivale a replicar uma entrada monocromática e por que canais temporais não são RGB.</p></div><label class="done"><input type="checkbox" data-module="9"> Dominei este módulo</label></section><section id="m10"><div class="tag">Módulo 10 · 25 min · prioridade Crítica</div><h2>Treinamento, perda e Adam</h2><h3>Conceito, propósito e funcionamento</h3><p>Forward produz logits, BCEWithLogitsLoss calcula erro com sigmoide interna estável, backward calcula gradientes, Adam atualiza parâmetros usando momentos dos gradientes. σ(z)=1/(1+exp(−z)). BCE ponderada = −[w·y·ln(p)+(1−y)ln(1−p)].</p><h3>Como o projeto implementa</h3><p>zero_grad limpa acumulação; modelo.train(treino) alterna modos; validação usa no_grad. Adam usa lr padrão 0,001 CNN ou 0,0001 transferência e weight_decay 0,0001. Treino tem razão 78/26=3; neste código pos_weight=1 para ResNet e √3≈1,732 para demais.</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L837-L865">Linhas 837–865 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">837</span>def executar_epoca_treino(modelo, carregador, criterio, otimizador, dispositivo, treino):
+<span class="num">838</span>    modelo.train(treino)
+<span class="num">839</span>    if treino:
+<span class="num">840</span>        for modulo in modelo.modules():
+<span class="num">841</span>            if isinstance(modulo, nn.modules.batchnorm._BatchNorm):
+<span class="num">842</span>                modulo.eval()
+<span class="num">843</span>    soma_loss, contagem = 0., 0
+<span class="num">844</span>    registros = []
+<span class="num">845</span>    contexto = torch.enable_grad() if treino else torch.no_grad()
+<span class="num">846</span>    with contexto:
+<span class="num">847</span>        for imagens, rotulos, ids in carregador:
+<span class="num">848</span>            imagens = imagens.to(dispositivo)
+<span class="num">849</span>            rotulos = rotulos.to(dispositivo)
+<span class="num">850</span>            if treino:
+<span class="num">851</span>                otimizador.zero_grad(set_to_none=True)
+<span class="num">852</span>            logits = modelo(imagens).reshape(-1)
+<span class="num">853</span>            loss = criterio(logits, rotulos)
+<span class="num">854</span>            if treino:
+<span class="num">855</span>                loss.backward()
+<span class="num">856</span>                otimizador.step()
+<span class="num">857</span>            soma_loss += float(loss.detach()) * len(rotulos)
+<span class="num">858</span>            contagem += len(rotulos)
+<span class="num">859</span>            if not treino:
+<span class="num">860</span>                probabilidades = torch.sigmoid(logits).detach().cpu().tolist()
+<span class="num">861</span>                registros.extend(
+<span class="num">862</span>                    (str(pid), int(y), float(prob))
+<span class="num">863</span>                    for pid, y, prob in zip(ids, rotulos.cpu().tolist(), probabilidades)
+<span class="num">864</span>                )
+<span class="num">865</span>    return soma_loss / max(contagem, 1), registros</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L908-L925">Linhas 908–925 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">908</span>    modelo = criar_modelo(arquitetura, canais, pretreinado=arquitetura != &quot;cnn&quot;)
+<span class="num">909</span>    configurar_treino_modelo(modelo, arquitetura)
+<span class="num">910</span>    modelo.to(dispositivo)
+<span class="num">911</span>    params = [p for p in modelo.parameters() if p.requires_grad]
+<span class="num">912</span>    taxa = args.lr if args.lr is not None else (
+<span class="num">913</span>        1e-3 if arquitetura == &quot;cnn&quot; else 1e-4
+<span class="num">914</span>    )
+<span class="num">915</span>    otimizador = torch.optim.Adam(params, lr=taxa, weight_decay=1e-4)
+<span class="num">916</span>    negativos = sum(p.pcr == 0 for p in treino)
+<span class="num">917</span>    positivos = sum(p.pcr == 1 for p in treino)
+<span class="num">918</span>    if not positivos or not negativos:
+<span class="num">919</span>        raise ValueError(&quot;Treino exige as duas classes.&quot;)
+<span class="num">920</span>    peso_positivo = (
+<span class="num">921</span>        1.0 if arquitetura == &quot;resnet50&quot; else (negativos / positivos) ** 0.5
+<span class="num">922</span>    )
+<span class="num">923</span>    criterio = nn.BCEWithLogitsLoss(
+<span class="num">924</span>        pos_weight=torch.tensor([peso_positivo], device=dispositivo)
+<span class="num">925</span>    )</code></pre><div class="focus"><strong>Foco da banca</strong><p>Distinga logit, probabilidade, classe e loss. Não aplique sigmoide duas vezes; não confunda backward com atualização nem pos_weight com reamostragem.</p></div><label class="done"><input type="checkbox" data-module="10"> Dominei este módulo</label></section><section id="m11"><div class="tag">Módulo 11 · 25 min · prioridade Crítica</div><h2>Métricas, AUC e limiar</h2><h3>Conceito, propósito e funcionamento</h3><p>Acurácia=(TP+TN)/N; precisão=TP/(TP+FP); sensibilidade=TP/(TP+FN); especificidade=TN/(TN+FP); F1=2PR/(P+R); BA=(sens+esp)/2. ROC relaciona TPR e FPR=FP/(FP+TN). AUC mede ordenação de positivos acima de negativos, não acurácia.</p><h3>Como o projeto implementa</h3><p>AUC compara todos os pares positivo-negativo: 1 se maior, 0,5 empate, 0 se menor. Agrupa probabilidades por paciente pela média; varre 19 limiares de 0,05 a 0,95; maximiza BA e desempata por F1. Melhor época é escolhida por AUC.</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L769-L814">Linhas 769–814 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">769</span>def auc_roc_pacientes(rotulos: np.ndarray, probabilidades: np.ndarray) -&gt; float:
+<span class="num">770</span>    positivos = probabilidades[rotulos == 1]
+<span class="num">771</span>    negativos = probabilidades[rotulos == 0]
+<span class="num">772</span>    if len(positivos) == 0 or len(negativos) == 0:
+<span class="num">773</span>        raise ValueError(&quot;AUC requer ambas as classes.&quot;)
+<span class="num">774</span>    comparacoes = positivos[:, None] - negativos[None, :]
+<span class="num">775</span>    return float(((comparacoes &gt; 0) + 0.5 * (comparacoes == 0)).mean())
+<span class="num">776</span>
+<span class="num">777</span>
+<span class="num">778</span>def resumir_predicoes_validacao(registros: list[tuple[str, int, float]]):
+<span class="num">779</span>    agrupados = {}
+<span class="num">780</span>    for pid, rotulo, prob in registros:
+<span class="num">781</span>        if pid in agrupados and agrupados[pid][0] != rotulo:
+<span class="num">782</span>            raise ValueError(&quot;Rotulos conflitantes para o mesmo paciente.&quot;)
+<span class="num">783</span>        if pid not in agrupados:
+<span class="num">784</span>            agrupados[pid] = (rotulo, [])
+<span class="num">785</span>        agrupados[pid][1].append(prob)
+<span class="num">786</span>    rotulos = np.asarray([v[0] for v in agrupados.values()], dtype=int)
+<span class="num">787</span>    probabilidades = np.asarray(
+<span class="num">788</span>        [np.mean(v[1]) for v in agrupados.values()], dtype=float
+<span class="num">789</span>    )
+<span class="num">790</span>    auc = auc_roc_pacientes(rotulos, probabilidades)
+<span class="num">791</span>    melhor = None
+<span class="num">792</span>    for limiar in np.arange(0.05, 1., 0.05):
+<span class="num">793</span>        previsto = (probabilidades &gt;= limiar).astype(int)
+<span class="num">794</span>        tp = int(np.sum((rotulos == 1) &amp; (previsto == 1)))
+<span class="num">795</span>        tn = int(np.sum((rotulos == 0) &amp; (previsto == 0)))
+<span class="num">796</span>        fp = int(np.sum((rotulos == 0) &amp; (previsto == 1)))
+<span class="num">797</span>        fn = int(np.sum((rotulos == 1) &amp; (previsto == 0)))
+<span class="num">798</span>        sens = tp / (tp + fn) if tp + fn else 0.
+<span class="num">799</span>        esp = tn / (tn + fp) if tn + fp else 0.
+<span class="num">800</span>        bacc = (sens + esp) / 2.
+<span class="num">801</span>        precisao = tp / (tp + fp) if tp + fp else 0.
+<span class="num">802</span>        f1 = 2 * precisao * sens / (precisao + sens) if precisao + sens else 0.
+<span class="num">803</span>        metrica = {
+<span class="num">804</span>            &quot;auc_roc&quot;: auc, &quot;acuracia_balanceada&quot;: bacc,
+<span class="num">805</span>            &quot;sensibilidade&quot;: sens, &quot;especificidade&quot;: esp,
+<span class="num">806</span>            &quot;precisao&quot;: precisao, &quot;acuracia&quot;: (tp + tn) / len(rotulos),
+<span class="num">807</span>            &quot;f1&quot;: f1, &quot;tn&quot;: tn, &quot;tp&quot;: tp, &quot;fp&quot;: fp, &quot;fn&quot;: fn,
+<span class="num">808</span>            &quot;limiar&quot;: float(round(limiar, 5)), &quot;numero_pacientes&quot;: len(rotulos),
+<span class="num">809</span>        }
+<span class="num">810</span>        if melhor is None or (bacc, f1) &gt; (
+<span class="num">811</span>            melhor[&quot;acuracia_balanceada&quot;], melhor[&quot;f1&quot;]
+<span class="num">812</span>        ):
+<span class="num">813</span>            melhor = metrica
+<span class="num">814</span>    return melhor</code></pre><div class="focus"><strong>Foco da banca</strong><p>No teste do ResNet de três fases/maior tumor: TP=7, TN=14, FP=9, FN=5; calcule as métricas e explique por que AUC não pode ser inferida de uma única matriz.</p></div><label class="done"><input type="checkbox" data-module="11"> Dominei este módulo</label></section><section id="m12"><div class="tag">Módulo 12 · 15 min · prioridade Alta</div><h2>Checkpoint, early stopping e overfitting</h2><h3>Conceito, propósito e funcionamento</h3><p>Checkpoint guarda pesos e protocolo, permitindo inferência sem retreino. Overfitting ocorre quando loss de treino cai mas desempenho de validação piora. Early stopping encerra após paciência sem melhora de AUC.</p><h3>Como o projeto implementa</h3><p>Clona melhor state_dict para CPU; salva configuração, preprocessamento, limiar e métricas. Valida formato e compatibilidade; load_state_dict(strict=True) exige correspondência; eval desativa dropout e usa estatísticas BatchNorm.</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L205-L257">Linhas 205–257 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">205</span>def validar_checkpoint(caminho: Path) -&gt; dict:
+<span class="num">206</span>    if caminho.suffix.lower() != &quot;.pt&quot;:
+<span class="num">207</span>        raise ValueError(&quot;Selecione um checkpoint .pt.&quot;)
+<span class="num">208</span>    if not caminho.is_file() or caminho.stat().st_size == 0:
+<span class="num">209</span>        raise FileNotFoundError(&quot;Checkpoint ausente ou vazio.&quot;)
+<span class="num">210</span>    try:
+<span class="num">211</span>        from torch.torch_version import TorchVersion
+<span class="num">212</span>        with torch.serialization.safe_globals([TorchVersion]):
+<span class="num">213</span>            dados = torch.load(caminho, map_location=&quot;cpu&quot;, weights_only=True)
+<span class="num">214</span>    except Exception as exc:
+<span class="num">215</span>        raise ValueError(f&quot;Nao foi possivel ler o checkpoint com seguranca: {exc}&quot;) from exc
+<span class="num">216</span>    if not isinstance(dados, dict) or dados.get(&quot;formato_checkpoint&quot;) != 1:
+<span class="num">217</span>        raise ValueError(&quot;Formato de checkpoint invalido ou nao suportado.&quot;)
+<span class="num">218</span>    for campo in (&quot;model_state_dict&quot;, &quot;configuracao&quot;, &quot;preprocessamento&quot;, &quot;selecao_validacao&quot;):
+<span class="num">219</span>        if not isinstance(dados.get(campo), dict):
+<span class="num">220</span>            raise ValueError(f&quot;Checkpoint sem metadados obrigatorios: {campo}.&quot;)
+<span class="num">221</span>    conf, prep = dados[&quot;configuracao&quot;], dados[&quot;preprocessamento&quot;]
+<span class="num">222</span>    arq, fase, corte, canais = conf.get(&quot;arquitetura&quot;), conf.get(&quot;configuracao_temporal&quot;), conf.get(&quot;estrategia_corte&quot;), conf.get(&quot;canais_entrada&quot;)
+<span class="num">223</span>    if arq not in ARQUITETURAS:
+<span class="num">224</span>        raise ValueError(&quot;Checkpoint incompativel: arquitetura nao suportada.&quot;)
+<span class="num">225</span>    if fase not in (&quot;post_early&quot;, &quot;tres&quot;) or corte not in (&quot;central&quot;, &quot;maior_tumor&quot;):
+<span class="num">226</span>        raise ValueError(&quot;Configuracao temporal ou estrategia de corte nao suportada.&quot;)
+<span class="num">227</span>    if canais != (3 if fase == &quot;tres&quot; else 1):
+<span class="num">228</span>        raise ValueError(&quot;Quantidade de canais incompativel com as fases registradas.&quot;)
+<span class="num">229</span>    fases_esperadas = FASES_TRES if fase == &quot;tres&quot; else [&quot;post_early&quot;]
+<span class="num">230</span>    if prep.get(&quot;fases&quot;) != fases_esperadas or prep.get(&quot;corte&quot;) != corte:
+<span class="num">231</span>        raise ValueError(&quot;Metadados de fases/corte divergem da arquitetura.&quot;)
+<span class="num">232</span>    if prep.get(&quot;mascara_como_filtro&quot;) or prep.get(&quot;recorte_roi&quot;) or prep.get(&quot;representacao_entrada&quot;, &quot;fases&quot;) != &quot;fases&quot;:
+<span class="num">233</span>        raise ValueError(&quot;Checkpoint exige transformacao de entrada nao suportada.&quot;)
+<span class="num">234</span>    norma = prep.get(&quot;normalizacao&quot;)
+<span class="num">235</span>    tipo = norma.get(&quot;tipo&quot;) if isinstance(norma, dict) else None
+<span class="num">236</span>    legado = norma == &quot;percentis 1/99 conjuntos por amostra; clip [0,1]&quot; and prep.get(&quot;normalizacao_adicional&quot;, &quot;nenhuma&quot;) == &quot;nenhuma&quot;
+<span class="num">237</span>    if not legado and tipo not in (&quot;percentil_1_99_conjunto&quot;, &quot;percentil_1_99_seguido_normalizacao_imagenet&quot;):
+<span class="num">238</span>        raise ValueError(&quot;Normalizacao do checkpoint ausente ou nao suportada.&quot;)
+<span class="num">239</span>    if not 0 &lt; float(dados[&quot;selecao_validacao&quot;].get(&quot;limiar&quot;, 0)) &lt; 1:
+<span class="num">240</span>        raise ValueError(&quot;Limiar de classificacao ausente ou invalido.&quot;)
+<span class="num">241</span>    if not isinstance(dados[&quot;selecao_validacao&quot;].get(&quot;metricas&quot;), dict):
+<span class="num">242</span>        raise ValueError(&quot;Metricas de validacao ausentes no checkpoint.&quot;)
+<span class="num">243</span>    if not isinstance(dados[&quot;model_state_dict&quot;], dict):
+<span class="num">244</span>        raise ValueError(&quot;Pesos state_dict ausentes ou invalidos.&quot;)
+<span class="num">245</span>    return dados
+<span class="num">246</span>
+<span class="num">247</span>
+<span class="num">248</span>def carregar_modelo_checkpoint(caminho: Path, dispositivo):
+<span class="num">249</span>    dados = validar_checkpoint(caminho)
+<span class="num">250</span>    conf = dados[&quot;configuracao&quot;]
+<span class="num">251</span>    modelo = criar_modelo(conf[&quot;arquitetura&quot;], int(conf[&quot;canais_entrada&quot;]))
+<span class="num">252</span>    try:
+<span class="num">253</span>        modelo.load_state_dict(dados[&quot;model_state_dict&quot;], strict=True)
+<span class="num">254</span>    except RuntimeError as exc:
+<span class="num">255</span>        raise ValueError(&quot;Pesos incompativeis com a estrutura da rede (strict=True).&quot;) from exc
+<span class="num">256</span>    modelo.to(dispositivo).eval()
+<span class="num">257</span>    return modelo, dados</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L950-L975">Linhas 950–975 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">950</span>        if metricas[&quot;auc_roc&quot;] &gt; melhor_auc + 1e-9:
+<span class="num">951</span>            melhor_auc, epoca_melhor, sem_melhora = metricas[&quot;auc_roc&quot;], epoca, 0
+<span class="num">952</span>            melhor_metricas = metricas
+<span class="num">953</span>            melhor_estado = {
+<span class="num">954</span>                k: v.detach().cpu().clone() for k, v in modelo.state_dict().items()
+<span class="num">955</span>            }
+<span class="num">956</span>        else:
+<span class="num">957</span>            sem_melhora += 1
+<span class="num">958</span>            if sem_melhora &gt;= args.paciencia:
+<span class="num">959</span>                break
+<span class="num">960</span>    if melhor_estado is None:
+<span class="num">961</span>        raise RuntimeError(&quot;Nao foi possivel selecionar um checkpoint pela validacao.&quot;)
+<span class="num">962</span>    nome = f&quot;{arquitetura}__{fase}__{corte}__seed-{args.seed}__monolito&quot;
+<span class="num">963</span>    args.saida_checkpoints.mkdir(parents=True, exist_ok=True)
+<span class="num">964</span>    destino = args.saida_checkpoints / f&quot;{nome}.pt&quot;
+<span class="num">965</span>    conf.update({&quot;taxa_aprendizado&quot;: taxa, &quot;pos_weight&quot;: peso_positivo})
+<span class="num">966</span>    torch.save({
+<span class="num">967</span>        &quot;formato_checkpoint&quot;: 1,
+<span class="num">968</span>        &quot;model_state_dict&quot;: melhor_estado,
+<span class="num">969</span>        &quot;configuracao&quot;: conf,
+<span class="num">970</span>        &quot;preprocessamento&quot;: prep,
+<span class="num">971</span>        &quot;selecao_validacao&quot;: {
+<span class="num">972</span>            &quot;limiar&quot;: melhor_metricas[&quot;limiar&quot;], &quot;metricas&quot;: melhor_metricas,
+<span class="num">973</span>        },
+<span class="num">974</span>        &quot;epoca&quot;: epoca_melhor,
+<span class="num">975</span>    }, destino)</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L1019-L1023">Linhas 1019–1023 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">1019</span>    parser.add_argument(&quot;--epocas&quot;, type=int, default=30)
+<span class="num">1020</span>    parser.add_argument(&quot;--batch&quot;, type=int, default=32)
+<span class="num">1021</span>    parser.add_argument(&quot;--paciencia&quot;, type=int, default=3)
+<span class="num">1022</span>    parser.add_argument(&quot;--lr&quot;, type=float, default=None)
+<span class="num">1023</span>    parser.add_argument(&quot;--seed&quot;, type=int, default=42)</code></pre><div class="focus"><strong>Foco da banca</strong><p>Diferencie melhor época (AUC), limiar (BA/F1) e melhor modelo histórico. Não confunda eval com no_grad.</p></div><label class="done"><input type="checkbox" data-module="12"> Dominei este módulo</label></section><section id="m13"><div class="tag">Módulo 13 · 25 min · prioridade Crítica</div><h2>Grad-CAM e explicabilidade</h2><h3>Conceito, propósito e funcionamento</h3><p>Grad-CAM usa gradientes de um escore de classe sobre mapas de características. αk = média espacial de ∂s/∂Ak; mapa = ReLU(ΣαkAk). É relevância espacial aproximada, não segmentação nem prova causal.</p><h3>Como o projeto implementa</h3><p>Seleciona camada espacial final; hooks capturam ativações e gradientes. Para pCR=1 usa logit, para pCR=0 usa −logit. Normaliza min-max, mapa nulo quando amplitude quase zero, interpola bilinear para 256×256 e remove hook. Fração de relevância tumoral = soma do mapa na máscara / soma total; não é Dice/IoU.</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L260-L270">Linhas 260–270 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">260</span>def resolver_camada_gradcam(modelo: nn.Module, arquitetura: str):
+<span class="num">261</span>    if arquitetura == &quot;resnet50&quot;:
+<span class="num">262</span>        return modelo.layer4[-1]
+<span class="num">263</span>    if arquitetura == &quot;mobilenetv2&quot;:
+<span class="num">264</span>        return modelo.features[-1]
+<span class="num">265</span>    if arquitetura == &quot;cnn&quot;:
+<span class="num">266</span>        camadas = list(modelo.caracteristicas.children())
+<span class="num">267</span>        for indice in range(len(camadas) - 1, -1, -1):
+<span class="num">268</span>            if isinstance(camadas[indice], nn.Conv2d):
+<span class="num">269</span>                return camadas[indice + 1] if indice + 1 &lt; len(camadas) and isinstance(camadas[indice + 1], nn.ReLU) else camadas[indice]
+<span class="num">270</span>    raise ValueError(&quot;Nao foi possivel resolver a camada Grad-CAM.&quot;)</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L287-L308">Linhas 287–308 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">287</span>    def capturar(_modulo, _entrada, saida):
+<span class="num">288</span>        if not isinstance(saida, torch.Tensor) or saida.ndim != 4:
+<span class="num">289</span>            raise RuntimeError(&quot;Camada Grad-CAM deve produzir [N,C,H,W].&quot;)
+<span class="num">290</span>        ativacoes.append(saida)
+<span class="num">291</span>        if saida.requires_grad:
+<span class="num">292</span>            saida.register_hook(lambda grad: gradientes.append(grad))
+<span class="num">293</span>
+<span class="num">294</span>    estava_treinando = modelo.training
+<span class="num">295</span>    handle = camada.register_forward_hook(capturar)
+<span class="num">296</span>    try:
+<span class="num">297</span>        modelo.eval()
+<span class="num">298</span>        modelo.zero_grad(set_to_none=True)
+<span class="num">299</span>        with torch.enable_grad():
+<span class="num">300</span>            logits = modelo(imagem)
+<span class="num">301</span>            if logits.shape != (1, 1) or not bool(torch.isfinite(logits).all()):
+<span class="num">302</span>                raise ValueError(&quot;Modelo deve retornar um logit finito [1,1].&quot;)
+<span class="num">303</span>            logit = logits.reshape(-1)[0]
+<span class="num">304</span>            prob = float(torch.sigmoid(logit.detach()).cpu())
+<span class="num">305</span>            prevista = int(prob &gt;= limiar)
+<span class="num">306</span>            classe_explicada = prevista if classe_alvo == &quot;prevista&quot; else 1
+<span class="num">307</span>            escore_explicado = logit if classe_explicada == 1 else -logit
+<span class="num">308</span>            escore_explicado.backward()</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L311-L338">Linhas 311–338 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">311</span>        pesos = gradientes[-1].mean(dim=(2, 3), keepdim=True)
+<span class="num">312</span>        bruto = F.relu((pesos * ativacoes[-1]).sum(dim=1, keepdim=True))
+<span class="num">313</span>        minimo, maximo = float(bruto.detach().min()), float(bruto.detach().max())
+<span class="num">314</span>        amplitude = maximo - minimo
+<span class="num">315</span>        if amplitude &lt;= 1e-12:
+<span class="num">316</span>            mapa = torch.zeros(
+<span class="num">317</span>                (1, 1, *imagem.shape[-2:]), device=bruto.device, dtype=bruto.dtype
+<span class="num">318</span>            )
+<span class="num">319</span>        else:
+<span class="num">320</span>            mapa = (bruto - minimo) / amplitude
+<span class="num">321</span>            mapa = F.interpolate(
+<span class="num">322</span>                mapa, size=imagem.shape[-2:],
+<span class="num">323</span>                mode=&quot;bilinear&quot;, align_corners=False,
+<span class="num">324</span>            )
+<span class="num">325</span>        diagnostico = {
+<span class="num">326</span>            &quot;classe_explicada&quot;: classe_explicada,
+<span class="num">327</span>            &quot;classe_prevista&quot;: prevista,
+<span class="num">328</span>            &quot;minimo_bruto&quot;: minimo,
+<span class="num">329</span>            &quot;maximo_bruto&quot;: maximo,
+<span class="num">330</span>            &quot;amplitude_bruta&quot;: amplitude,
+<span class="num">331</span>            &quot;resolucao_nativa&quot;: tuple(bruto.shape[-2:]),
+<span class="num">332</span>            &quot;mapa_nulo&quot;: amplitude &lt;= 1e-12,
+<span class="num">333</span>        }
+<span class="num">334</span>        return mapa[0, 0].detach().cpu().numpy(), prob, diagnostico
+<span class="num">335</span>    finally:
+<span class="num">336</span>        handle.remove()
+<span class="num">337</span>        modelo.zero_grad(set_to_none=True)
+<span class="num">338</span>        modelo.train(estava_treinando)</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L713-L727">Linhas 713–727 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">713</span>def resumir_relevancia_gradcam(mapa: np.ndarray, mascara: np.ndarray, diagnostico: dict) -&gt; str:
+<span class="num">714</span>    if mapa.shape != mascara.shape or mapa.ndim != 2:
+<span class="num">715</span>        raise ValueError(&quot;Mapa e mascara devem ter o mesmo formato 2D.&quot;)
+<span class="num">716</span>    if not np.isfinite(mapa).all():
+<span class="num">717</span>        raise ValueError(&quot;Mapa Grad-CAM contem valores invalidos.&quot;)
+<span class="num">718</span>    proporcao_area = float(np.mean(mascara &gt; 0))
+<span class="num">719</span>    soma = float(np.sum(mapa))
+<span class="num">720</span>    fracao_tumor = float(np.sum(mapa[mascara &gt; 0]) / soma) if soma &gt; 1e-12 else 0.0
+<span class="num">721</span>    aviso = &quot; [MAPA NULO]&quot; if diagnostico[&quot;mapa_nulo&quot;] else &quot;&quot;
+<span class="num">722</span>    return (
+<span class="num">723</span>        f&quot;Classe explicada pCR={diagnostico['classe_explicada']} | &quot;
+<span class="num">724</span>        f&quot;relevancia no tumor: {fracao_tumor:.1%} | area tumoral: {proporcao_area:.1%} &quot;
+<span class="num">725</span>        f&quot;| resolucao CAM: {diagnostico['resolucao_nativa']} &quot;
+<span class="num">726</span>        f&quot;| maximo bruto: {diagnostico['maximo_bruto']:.3g}{aviso}&quot;
+<span class="num">727</span>    )</code></pre><div class="focus"><strong>Foco da banca</strong><p>Explique por que precisa de backward mesmo em inferência, por que não usar camada densa, o significado de mapa nulo e de relevância fora do tumor. Modelo totalmente congelado pode não produzir gradiente na camada alvo se entrada também não requer gradiente.</p></div><label class="done"><input type="checkbox" data-module="13"> Dominei este módulo</label></section><section id="m14"><div class="tag">Módulo 14 · 10 min · prioridade Alta</div><h2>Interface e inferência</h2><h3>Conceito, propósito e funcionamento</h3><p>GUI Tkinter carrega checkpoint, CSV, dataset, seleciona paciente, fase e Z. O botão classificar usa configuração e limiar do checkpoint; unsqueeze(0) cria batch [1,C,H,W]. Exibe imagem, máscara e Grad-CAM no corte classificado.</p><h3>Como o projeto implementa</h3><p>classificar recupera paciente, prepara tensor, gera mapa, aplica limiar e atualiza visualização. _mostrar_figuras desenha sobreposição e contorno. main escolhe GUI, treino ou dispatcher experimental.</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L596-L638">Linhas 596–638 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">596</span>    def classificar(self):
+<span class="num">597</span>        if self.modelo is None or self.checkpoint is None:
+<span class="num">598</span>            messagebox.showwarning(
+<span class="num">599</span>                &quot;Checkpoint necessario&quot;, &quot;Selecione e valide um checkpoint antes da inferencia.&quot;
+<span class="num">600</span>            )
+<span class="num">601</span>            return
+<span class="num">602</span>        pid = self.paciente_var.get()
+<span class="num">603</span>        paciente = next((p for p in self.pacientes if p.identificador == pid), None)
+<span class="num">604</span>        if paciente is None:
+<span class="num">605</span>            messagebox.showwarning(&quot;Paciente necessario&quot;, &quot;Carregue o CSV e selecione um paciente.&quot;)
+<span class="num">606</span>            return
+<span class="num">607</span>        try:
+<span class="num">608</span>            conf, prep = self.checkpoint[&quot;configuracao&quot;], self.checkpoint[&quot;preprocessamento&quot;]
+<span class="num">609</span>            imagem, mascara, z = preparar_paciente(paciente, conf, prep)
+<span class="num">610</span>            entrada = imagem.unsqueeze(0).to(self.dispositivo)
+<span class="num">611</span>            limiar = float(self.checkpoint[&quot;selecao_validacao&quot;][&quot;limiar&quot;])
+<span class="num">612</span>            mapa, prob, diagnostico = gerar_gradcam(
+<span class="num">613</span>                self.modelo, entrada, conf[&quot;arquitetura&quot;],
+<span class="num">614</span>                classe_alvo=self.classe_gradcam.get(), limiar=limiar,
+<span class="num">615</span>            )
+<span class="num">616</span>            previsto = int(prob &gt;= limiar)
+<span class="num">617</span>            resumo = resumir_relevancia_gradcam(mapa, mascara, diagnostico)
+<span class="num">618</span>            titulo_figura = (
+<span class="num">619</span>                f&quot;{pid} | real={paciente.pcr} | previsto={previsto} | &quot;
+<span class="num">620</span>                f&quot;pCR=1: {prob:.4f} | limiar={limiar:.4f} | corte Z={z}&quot;
+<span class="num">621</span>            )
+<span class="num">622</span>            self.gradcam_atual = {
+<span class="num">623</span>                &quot;paciente&quot;: pid, &quot;z&quot;: z, &quot;mapa&quot;: mapa,
+<span class="num">624</span>                &quot;diagnostico&quot;: diagnostico, &quot;resumo&quot;: resumo,
+<span class="num">625</span>                &quot;titulo&quot;: titulo_figura,
+<span class="num">626</span>            }
+<span class="num">627</span>            self.resultado.set(
+<span class="num">628</span>                f&quot;{pid} | pCR real={paciente.pcr} | probabilidade pCR=1: {prob:.6f} &quot;
+<span class="num">629</span>                f&quot;| limiar: {limiar:.8f} | previsto: pCR={previsto} | corte Z={z}&quot;
+<span class="num">630</span>            )
+<span class="num">631</span>            self.corte_var.set(float(z))
+<span class="num">632</span>            self.atualizar_visualizacao()
+<span class="num">633</span>            self.status.set(
+<span class="num">634</span>                &quot;Inferencia por checkpoint, sem retreino. Grad-CAM no corte selecionado pelo protocolo.&quot;
+<span class="num">635</span>            )
+<span class="num">636</span>        except Exception as exc:
+<span class="num">637</span>            messagebox.showerror(&quot;Falha na inferencia&quot;, str(exc))
+<span class="num">638</span>            self.status.set(&quot;Nao foi possivel concluir a inferencia.&quot;)</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L671-L681">Linhas 671–681 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">671</span>            for eixo in eixos[2:]:
+<span class="num">672</span>                eixo.imshow(original, cmap=&quot;gray&quot;, vmin=0, vmax=1)
+<span class="num">673</span>                eixo.imshow(
+<span class="num">674</span>                    mapa, cmap=&quot;turbo&quot;, vmin=0, vmax=1,
+<span class="num">675</span>                    alpha=np.clip(mapa * 0.65, 0, 0.65),
+<span class="num">676</span>                )
+<span class="num">677</span>            if mascara.any():
+<span class="num">678</span>                eixos[3].contour(mascara, levels=[0.5], colors=[&quot;lime&quot;], linewidths=1.2)
+<span class="num">679</span>            classe = diagnostico[&quot;classe_explicada&quot;] if diagnostico else 1
+<span class="num">680</span>            eixos[2].set_title(f&quot;Grad-CAM pCR={classe}&quot;)
+<span class="num">681</span>            eixos[3].set_title(&quot;Grad-CAM + tumor&quot;)</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L1080-L1100">Linhas 1080–1100 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">1080</span>def main():
+<span class="num">1081</span>    import sys
+<span class="num">1082</span>    if &quot;--pipeline-experimental&quot; in sys.argv[1:]:
+<span class="num">1083</span>        indice = sys.argv.index(&quot;--pipeline-experimental&quot;)
+<span class="num">1084</span>        if indice + 1 &gt;= len(sys.argv):
+<span class="num">1085</span>            raise SystemExit(&quot;--pipeline-experimental exige nome do pipeline&quot;)
+<span class="num">1086</span>        nome = sys.argv[indice + 1]
+<span class="num">1087</span>        argumentos = sys.argv[indice + 2:]
+<span class="num">1088</span>        raise SystemExit(executar_pipeline_experimental(nome, argumentos))
+<span class="num">1089</span>    if &quot;--treinar&quot; in sys.argv[1:]:
+<span class="num">1090</span>        executar_treinamento_cli()
+<span class="num">1091</span>        return
+<span class="num">1092</span>    if len(sys.argv) &gt; 1:
+<span class="num">1093</span>        raise SystemExit(&quot;Use --treinar para o modo de treinamento; GUI nao recebe argumentos.&quot;)
+<span class="num">1094</span>    raiz = tk.Tk()
+<span class="num">1095</span>    AplicacaoPAI(raiz)
+<span class="num">1096</span>    raiz.mainloop()
+<span class="num">1097</span>
+<span class="num">1098</span>
+<span class="num">1099</span>if __name__ == &quot;__main__&quot;:
+<span class="num">1100</span>    main()</code></pre><div class="focus"><strong>Foco da banca</strong><p>Não confunda fase/corte exibido com entrada efetiva do modelo. Saiba localizar o início da execução e demonstrar o fluxo sem retreinar.</p></div><label class="done"><input type="checkbox" data-module="14"> Dominei este módulo</label></section><section id="m15"><div class="tag">Módulo 15 · 20 min · prioridade Crítica</div><h2>Resultados e limitações do artigo</h2><h3>Conceito, propósito e funcionamento</h3><p>Segundo main.tex: maior AUC de validação 0,698 (ResNet50 1 fase, maior tumor); maior AUC de teste 0,634 (ResNet50 3 fases, maior tumor). Maior BA validação 0,727 (CNN 1 fase, maior tumor); BA teste 0,596 (ResNet50 3 fases, maior tumor). Três fases melhoraram AUC em 2/6 pares na validação e 3/6 no teste: sem superioridade consistente.</p><h3>Como o projeto implementa</h3><p>ResNet50 3 fases/maior tumor: acurácia 60%, precisão 43,75%, sensibilidade 58,33%, especificidade 60,87%, F1 50%. Baseline sempre negativa acerta 23/35=65,71%, mas sensibilidade zero e BA 50%. O artigo admite pequena amostra, overfitting, protocolos heterogêneos, consultas ao teste, falta de validação externa e Grad-CAM fora da máscara.</p><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L869-L875">Linhas 869–875 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">869</span>    treino = [p for p in pacientes if p.particao_codigo == 0]
+<span class="num">870</span>    validacao = [p for p in pacientes if p.particao_codigo == 2]
+<span class="num">871</span>    teste = [p for p in pacientes if p.particao_codigo == 1]
+<span class="num">872</span>    if (len(treino), len(validacao), len(teste)) != (104, 33, 35):
+<span class="num">873</span>        raise ValueError(&quot;Particoes oficiais esperadas: 104 treino, 33 validacao, 35 teste.&quot;)
+<span class="num">874</span>    if set(p.identificador for p in treino) &amp; set(p.identificador for p in validacao):
+<span class="num">875</span>        raise ValueError(&quot;Paciente em mais de uma particao.&quot;)</code></pre><div class="codehead"><a href="https://github.com/GabrielChavesMendes/Trabalho_PAI/blob/c230a7aba269d971cf8b41afb94d060ed3d33e93/entrega_final_G10/trabalho_pai.py#L1057-L1078">Linhas 1057–1078 · abrir no GitHub</a><button type="button" onclick="copyCode(this)">Copiar trecho</button></div><pre><code><span class="num">1057</span>PIPELINES_EXPERIMENTAIS = {
+<span class="num">1058</span>    &quot;grade&quot;: &quot;scripts/executar_grade_issue4.py&quot;,
+<span class="num">1059</span>    &quot;experimento&quot;: &quot;scripts/executar_experimento.py&quot;,
+<span class="num">1060</span>    &quot;ajustes&quot;: &quot;scripts/executar_ajustes_issue4.py&quot;,
+<span class="num">1061</span>    &quot;busca_prolongada&quot;: &quot;scripts/executar_busca_prolongada_issue4.py&quot;,
+<span class="num">1062</span>    &quot;busca_seeds_resnet&quot;: &quot;scripts/executar_busca_resnet_seeds_issue4.py&quot;,
+<span class="num">1063</span>    &quot;avaliar_grade&quot;: &quot;scripts/avaliar_grade_teste_issue4.py&quot;,
+<span class="num">1064</span>    &quot;consolidar&quot;: &quot;scripts/consolidar_resultados.py&quot;,
+<span class="num">1065</span>    &quot;ensemble_cv&quot;: &quot;scripts/executar_ensemble_cv_issue4.py&quot;,
+<span class="num">1066</span>}
+<span class="num">1067</span>
+<span class="num">1068</span>def executar_pipeline_experimental(nome: str, argumentos: list[str] | None = None):
+<span class="num">1069</span>    import subprocess
+<span class="num">1070</span>    import sys
+<span class="num">1071</span>    if nome not in PIPELINES_EXPERIMENTAIS:
+<span class="num">1072</span>        raise ValueError(f&quot;Pipeline desconhecido: {nome}. Opcoes: {sorted(PIPELINES_EXPERIMENTAIS)}&quot;)
+<span class="num">1073</span>    script = RAIZ / PIPELINES_EXPERIMENTAIS[nome]
+<span class="num">1074</span>    if not script.is_file():
+<span class="num">1075</span>        raise FileNotFoundError(f&quot;Script experimental ausente: {script}&quot;)
+<span class="num">1076</span>    comando = [sys.executable, str(script), *(argumentos or [])]
+<span class="num">1077</span>    print(&quot;Executando pipeline experimental:&quot;, &quot; &quot;.join(comando), flush=True)
+<span class="num">1078</span>    return subprocess.run(comando, cwd=RAIZ, check=False).returncode</code></pre><div class="focus"><strong>Foco da banca</strong><p>Não confunda desempenho descritivo com eficácia clínica. Rotina monolítica separa teste sem avaliá-lo; dispatcher chama scripts externos. Confirme versão entregue e restrições sobre comentários e arquivo único.</p></div><label class="done"><input type="checkbox" data-module="15"> Dominei este módulo</label></section></div></div><footer>Material de preparação, não destinado à consulta durante avaliação. Referência fixa: c230a7a, branch apresentacao. Análise estática; resultados relatados no artigo, sem reexecução dos modelos.</footer></main><script>function copyCode(b){const t=[...b.parentElement.nextElementSibling.querySelectorAll('.num')];const s=b.parentElement.nextElementSibling.innerText.split('\n').map((l,i)=>l.slice(String(t[i]?.innerText||'').length)).join('\n');navigator.clipboard.writeText(s).then(()=>{b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar trecho',1200)})}const boxes=[...document.querySelectorAll('[data-module]')];let saved=[];try{saved=JSON.parse(localStorage.getItem('pai-g10-progress')||'[]')}catch(e){}function update(){const d=boxes.filter(b=>b.checked).map(b=>b.dataset.module);document.getElementById('progress').value=d.length;document.getElementById('count').textContent=d.length+' de 15 módulos';try{localStorage.setItem('pai-g10-progress',JSON.stringify(d))}catch(e){}}boxes.forEach(b=>{b.checked=saved.includes(b.dataset.module);b.addEventListener('change',update)});update();</script></body></html>
